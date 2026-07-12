@@ -328,7 +328,7 @@ export function sendLinkWithPreview(client: WASocket, chatId: string, text: stri
 
 export async function sendTextWithMentions(client: WASocket, chatId: string, text: string, mentions: string[], options?: MessageOptions) {
     await updatePresence(client, chatId, "composing")
-    return client.sendMessage(chatId, {text , mentions}, {ephemeralExpiration: options?.expiration})
+    return client.sendMessage(chatId, {text , mentions, linkPreview: null}, {ephemeralExpiration: options?.expiration})
 }
 
 export function sendSticker(client: WASocket, chatId: string, sticker: Buffer, options?: MessageOptions){
@@ -347,16 +347,13 @@ export async function sendFileFromUrl(client: WASocket, chatId: string, type: Me
 }
 
 export function replyText(client: WASocket, chatId: string, text: string, quoted: WAMessage, options?: MessageOptions){
-    if (options?.noLinkPreview){
-        return client.sendMessage(chatId, {text, linkPreview: null}, {quoted, ephemeralExpiration: options?.expiration})
-    }
-
-    return client.sendMessage(chatId, {text}, {quoted, ephemeralExpiration: options?.expiration})
+    return client.sendMessage(chatId, {text, linkPreview: null}, {quoted, ephemeralExpiration: options?.expiration})
 }
 
 export async function editText(client: WASocket, chatId: string, messageKey: any, text: string): Promise<any> {
     return client.sendMessage(chatId, { 
         text, 
+        linkPreview: null,
         edit: messageKey 
     })
 }
@@ -510,7 +507,7 @@ export async function replyFileFromBuffer (client: WASocket, chatId: string, typ
 
 export async function replyWithMentions (client: WASocket, chatId: string, text: string, mentions: string[], quoted: WAMessage, options?: MessageOptions){ 
     await updatePresence(client, chatId, "composing")
-    return client.sendMessage(chatId, {text , mentions}, {quoted, ephemeralExpiration: options?.expiration})
+    return client.sendMessage(chatId, {text , mentions, linkPreview: null}, {quoted, ephemeralExpiration: options?.expiration})
 }
 
 export function joinGroupInviteLink (client: WASocket, linkGroup : string){
@@ -570,14 +567,89 @@ export async function demoteParticipant(client: WASocket, groupId: string, parti
     return response
 }
 
+type MessageCacheLookupKey = string | {
+    id?: string | null
+    remoteJid?: string | null
+    participant?: string | null
+}
+
+function getMessageIdFromLookupKey(key: MessageCacheLookupKey) {
+    return typeof key === 'string' ? key : key.id || undefined
+}
+
+function getScopedMessageCacheKey(key: MessageCacheLookupKey) {
+    if (typeof key === 'string' || !key.id || !key.remoteJid) {
+        return null
+    }
+
+    return ['message', key.remoteJid, key.participant || '-', key.id].join(':')
+}
+
+function getMessageCacheScopesKey(messageId: string) {
+    return `message-scopes:${messageId}`
+}
+
+function storeScopedCacheValue<T>(cache: NodeCache, key: MessageCacheLookupKey, value: T) {
+    const messageId = getMessageIdFromLookupKey(key)
+
+    if (!messageId) {
+        return
+    }
+
+    const scopedKey = getScopedMessageCacheKey(key)
+
+    if (!scopedKey) {
+        cache.set(messageId, value)
+        return
+    }
+
+    const scopesKey = getMessageCacheScopesKey(messageId)
+    const scopes = (cache.get(scopesKey) as string[] | undefined) ?? []
+
+    if (!scopes.includes(scopedKey)) {
+        scopes.push(scopedKey)
+    }
+
+    cache.set(scopedKey, value)
+    cache.set(scopesKey, scopes)
+
+    if (scopes.length === 1) {
+        cache.set(messageId, value)
+    } else {
+        cache.del(messageId)
+    }
+}
+
+function getScopedCacheValue<T>(cache: NodeCache, key: MessageCacheLookupKey) {
+    const messageId = getMessageIdFromLookupKey(key)
+
+    if (!messageId) {
+        return undefined
+    }
+
+    const scopedKey = getScopedMessageCacheKey(key)
+
+    if (scopedKey) {
+        return cache.get(scopedKey) as T | undefined
+    }
+
+    const scopes = cache.get(getMessageCacheScopesKey(messageId)) as string[] | undefined
+
+    if (scopes && scopes.length > 1) {
+        return undefined
+    }
+
+    return cache.get(messageId) as T | undefined
+}
+
 export function storeMessageOnCache(message : proto.IWebMessageInfo, messageCache : NodeCache){
     if (message.key && message.key.remoteJid && message.key.id && message.message){
-        messageCache.set(message.key.id, message.message)
+        storeScopedCacheValue(messageCache, message.key, message.message)
     }    
 }
 
-export function getMessageFromCache(messageId: string, messageCache: NodeCache){
-    let message = messageCache.get(messageId) as proto.IMessage | undefined 
+export function getMessageFromCache(messageId: MessageCacheLookupKey, messageCache: NodeCache){
+    let message = getScopedCacheValue<proto.IMessage>(messageCache, messageId)
     return message
 }
 
@@ -585,15 +657,15 @@ export function storeViewOnceMessage(message: WAMessage, viewOnceCache: NodeCach
     if (message.key && message.key.id && message.message){
         const messageType = getContentType(message.message)
         if (messageType === 'viewOnceMessage' || messageType === 'viewOnceMessageV2' || messageType === 'viewOnceMessageV2Extension') {
-            viewOnceCache.set(message.key.id, message)
+            storeScopedCacheValue(viewOnceCache, message.key, message)
             return true
         }
     }
     return false
 }
 
-export function getViewOnceMessageFromCache(messageId: string, viewOnceCache: NodeCache): WAMessage | undefined {
-    return viewOnceCache.get(messageId) as WAMessage | undefined
+export function getViewOnceMessageFromCache(messageId: MessageCacheLookupKey, viewOnceCache: NodeCache): WAMessage | undefined {
+    return getScopedCacheValue<WAMessage>(viewOnceCache, messageId)
 }
 
 export async function formatWAMessage(m: WAMessage, group: Group|null, hostId: string, requestId?: string){

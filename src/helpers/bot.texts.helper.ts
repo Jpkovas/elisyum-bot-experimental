@@ -4,6 +4,7 @@ const botTexts = {
     bot_data: "✓ Obteve dados do BOT",
     no_update_available: '✓ Não há atualização disponível, seu bot está na versão mais recente.',
     update_available: '! Uma nova atualização foi encontrada, aguarde o término da atualização...',
+    update_available_manual: '! Uma nova atualização foi encontrada. A atualização automática fica desativada por segurança; defina LBOT_AUTO_UPDATE=true apenas se quiser aplicar o pacote verificado no startup.',
     error_check_update: 'Não foi possível checar se há alguma atualização disponível, o bot será iniciado.',
     bot_updated: 'Seu bot foi atualizado com sucesso e será desligado, inicie ele novamente.',
     not_connected: '! Parece que você não está com um dispositivo conectado.\n',
@@ -49,7 +50,7 @@ const botTexts = {
     sync_blacklist: '✅ Foram banidos {$1} membros na sincronização da LISTA-NEGRA',
     sync_antifake: '✅ Foram banidos {$1} membros na sincronização do ANTI-FAKE',
     owner_registered: '✓ Número do DONO configurado.',
-    owner_not_found: 'O número do DONO ainda não foi configurado, digite !admin para cadastrar seu número como dono do bot.',
+    owner_not_found: 'O número do DONO ainda não foi configurado. Defina BOT_OWNER_BOOTSTRAP_TOKEN e use !admin <token> para cadastrar o dono.',
     migrating_database: '! O banco de dados está sendo migrado, por favor aguarde...',
     unknown_command: '🤔 Não reconheci o comando *{$1}*. Digite *{$p}menu* ou *{$p}comando guia* para receber ajuda.',
     user_types: {
@@ -77,4 +78,3 @@ const botTexts = {
 }
 
 export default botTexts
-
