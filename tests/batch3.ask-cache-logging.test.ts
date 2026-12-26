@@ -34,7 +34,9 @@ afterEach(() => {
 test("ask cache hit/miss/save logs never include raw question text", async () => {
     const secretQuestion = "qual comando usa o segredo ultra-secreto 123"
 
-    await getCachedAnswer(secretQuestion, false, false)
+    expect(await getCachedAnswer(secretQuestion, false, false)).toBeNull()
+    askCacheGetMock.mockReturnValueOnce({ hit_count: 1, answer: "answer" })
+    expect(await getCachedAnswer(secretQuestion, false, false)).toBe("answer")
     setCachedAnswer(secretQuestion, "answer", false, false)
 
     const output = logs.join("\n")

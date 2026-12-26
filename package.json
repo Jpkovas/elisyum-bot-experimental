@@ -16,7 +16,7 @@
     "dev": "bun run build && bun start.js",
     "migrate": "cross-env migrate=y bun run dev",
     "build": "bun run clean && bun run tsc && bun run copy-media",
-    "zip": "bun run build && bestzip LBOT-v$npm_package_version.zip dist package.json LICENSE bun.lock",
+    "zip": "bun run build && bestzip LBOT-v$npm_package_version.zip dist package.json LICENSE bun.lock start.js docs/commands docs/guides/GLOBAL_AUDIOS.md docs/releases/CHANGELOG.md scripts/migrate-audios-to-global.ts scripts/storage-preflight.ts scripts/setup/install-ytdlp.js",
     "tsc": "tsc"
   },
   "author": "Leal",
@@ -59,7 +59,6 @@
     "@deepgram/sdk": "^3.11.3",
     "@google/generative-ai": "^0.24.1",
     "@hapi/boom": "^10.0.1",
-    "@mrnima/instagram-downloader": "^1.0.0",
     "@napi-rs/image": "^1.12.0",
     "@seald-io/nedb": "^4.1.1",
     "@tobyg74/tiktok-api-dl": "^1.3.2",

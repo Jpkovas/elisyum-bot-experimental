@@ -1,3 +1,4 @@
+import { getPositiveIntegerEnv } from '../utils/env.util.js'
 import { WASocket } from "@whiskeysockets/baileys";
 import { Bot } from "../interfaces/bot.interface.js";
 import { Group } from "../interfaces/group.interface.js";
@@ -15,13 +16,6 @@ const userController = new UserController()
 const botController = new BotController()
 const groupController = new GroupController()
 const aiHelpBuckets = new Map<string, { count: number, resetAt: number, limitedUntil: number }>()
-
-function getPositiveIntegerEnv(name: string, fallback: number) {
-    const rawValue = process.env[name]
-    const parsedValue = rawValue ? Number(rawValue) : fallback
-
-    return Number.isFinite(parsedValue) && parsedValue > 0 ? Math.floor(parsedValue) : fallback
-}
 
 function getAiHelpBudget(botInfo: Bot) {
     return {

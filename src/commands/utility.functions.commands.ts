@@ -1,3 +1,4 @@
+import { getPositiveIntegerEnv } from '../utils/env.util.js'
 import { WASocket } from "@whiskeysockets/baileys"
 import { Bot } from "../interfaces/bot.interface.js"
 import { Group } from "../interfaces/group.interface.js"
@@ -17,13 +18,6 @@ const ALLOWED_SAVED_AUDIO_MIME_TYPES = new Set([
     'audio/mp3',
     'audio/mp4',
 ])
-
-function getPositiveIntegerEnv(name: string, fallback: number) {
-    const rawValue = process.env[name]
-    const parsedValue = rawValue ? Number(rawValue) : fallback
-
-    return Number.isFinite(parsedValue) && parsedValue > 0 ? Math.floor(parsedValue) : fallback
-}
 
 function getMediaLengthBytes(fileLength?: unknown) {
     if (typeof fileLength === 'number') {
@@ -165,33 +159,28 @@ export async function saveCommand(client: WASocket, botInfo: Bot, message: Messa
         throw new Error(`O limite global de ${maxAudiosTotal} áudios salvos foi atingido.`)
     }
 
-    // Verifica se já existe um áudio com esse nome
     const existingAudio = audiosDb.get(audioName)
     if (existingAudio) {
         throw new Error(buildText(utilityCommands.save.msgs.error_already_exists, audioName))
     }
 
-    // Baixa o áudio
     const audioBuffer = await waUtil.downloadMessageAsBuffer(client, message.quotedMessage.wa_message)
 
     if (audioBuffer.length > maxAudioBytes) {
         throw new Error(`Áudio grande demais para salvar. Limite: ${Math.floor(maxAudioBytes / 1024 / 1024)} MB.`)
     }
     
-    // Define caminho para salvar
     const audiosDir = path.join(process.cwd(), 'storage', 'audios')
     if (!fs.existsSync(audiosDir)) {
         fs.mkdirSync(audiosDir, { recursive: true })
     }
     
-    // Gera nome único para o arquivo
-    const fileHash = crypto.createHash('md5').update(audioBuffer).digest('hex')
+    const fileId = crypto.randomUUID()
     const extension = message.quotedMessage.media?.mimetype?.includes('ogg') ? 'ogg' : 'opus'
-    const fileName = `${fileHash}.${extension}`
+    const fileName = `${fileId}.${extension}`
     const filePath = path.join(audiosDir, fileName)
     
-    // Salva o arquivo
-    fs.writeFileSync(filePath, audioBuffer)
+    fs.writeFileSync(filePath, audioBuffer, { flag: 'wx' })
     
     try {
         // Salva no banco (global)
@@ -250,7 +239,6 @@ export async function audioCommand(client: WASocket, botInfo: Bot, message: Mess
             throw new Error(utilityCommands.audio.msgs.error_not_found)
         }
         
-        // Pega o primeiro resultado (melhor match)
         const bestMatch = results[0].item
         audio = audiosDb.get(bestMatch.audio_name)
         
@@ -259,44 +247,18 @@ export async function audioCommand(client: WASocket, botInfo: Bot, message: Mess
         }
     }
 
-    // Verifica se o arquivo existe
     if (!fs.existsSync(audio.file_path)) {
         throw new Error(utilityCommands.audio.msgs.error_file_not_found)
     }
 
-    // Lê o arquivo
     const audioBuffer = fs.readFileSync(audio.file_path)
 
-    // Se é resposta a uma mensagem, responde ela
-    if (message.isQuoted && message.quotedMessage) {
-        await waUtil.replyFileFromBuffer(
-            client, 
-            message.chat_id, 
-            'audioMessage', 
-            audioBuffer, 
-            '', 
-            message.quotedMessage.wa_message, 
-            {
-                expiration: message.expiration, 
-                mimetype: audio.mime_type as MimeTypes,
-                ptt: audio.ptt === 1
-            }
-        )
-    } else {
-        await waUtil.replyFileFromBuffer(
-            client, 
-            message.chat_id, 
-            'audioMessage', 
-            audioBuffer, 
-            '', 
-            message.wa_message, 
-            {
-                expiration: message.expiration, 
-                mimetype: audio.mime_type as MimeTypes,
-                ptt: audio.ptt === 1
-            }
-        )
-    }
+    const quoted = message.isQuoted && message.quotedMessage ? message.quotedMessage.wa_message : message.wa_message
+    await waUtil.replyFileFromBuffer(client, message.chat_id, 'audioMessage', audioBuffer, '', quoted, {
+        expiration: message.expiration,
+        mimetype: audio.mime_type as MimeTypes,
+        ptt: audio.ptt === 1
+    })
 }
 
 export async function audiosCommand(client: WASocket, botInfo: Bot, message: Message, group? : Group){

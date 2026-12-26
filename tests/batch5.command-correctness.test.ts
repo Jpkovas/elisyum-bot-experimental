@@ -19,9 +19,11 @@ test("documented utility subcategories resolve to concrete command lists", () =>
 
 test("batch async commands do not start unawaited async work in forEach callbacks", async () => {
     const adminCommands = await Bun.file(new URL("../src/commands/admin.functions.commands.ts", import.meta.url)).text()
+    const infoCommands = await Bun.file(new URL("../src/commands/info.functions.commands.ts", import.meta.url)).text()
     const groupCommands = await Bun.file(new URL("../src/commands/group.functions.commands.ts", import.meta.url)).text()
 
     expect(adminCommands).not.toMatch(/\.forEach\s*\(\s*async\b/)
+    expect(infoCommands).not.toMatch(/\.forEach\s*\(\s*async\b/)
     expect(groupCommands).not.toMatch(/\.forEach\s*\(\s*async\b/)
 })
 

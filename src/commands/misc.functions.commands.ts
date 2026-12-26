@@ -64,9 +64,7 @@ export async function askCommand(client: WASocket, botInfo: Bot, message: Messag
     if (!question) {
         throw new Error(buildText(askMsgs.error_no_question, botInfo.prefix))
     }
-    
-    console.log('\n📝 [ASK] Pergunta do usuário:', question)
-    
+
     // Enviar mensagem de espera que será editada depois
     const waitMsg = await waUtil.replyText(
         client,
@@ -88,9 +86,7 @@ export async function askCommand(client: WASocket, botInfo: Bot, message: Messag
         
         // Consultar Gemini com RAG (passa os dois flags)
         const response = await askGemini(question, isBotOwner, isGroupAdmin)
-        
-        console.log('🤖 [ASK] Resposta da IA:\n' + response + '\n')
-        
+
         // Editar a mensagem de espera com a resposta final
         await waUtil.editText(client, message.chat_id, waitMsg.key, response)
     } catch (error: any) {

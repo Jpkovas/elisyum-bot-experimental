@@ -23,3 +23,6 @@ print = "bun"
 [run]
 # Shell para executar scripts
 shell = "system"
+
+[test]
+preload = ["./tests/isolated-cwd.ts"]

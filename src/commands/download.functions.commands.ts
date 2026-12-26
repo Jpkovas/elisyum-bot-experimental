@@ -40,6 +40,10 @@ const downloadMsgs = {
 
 const MAX_WHATSAPP_VIDEO_SIZE = 16 * 1024 * 1024
 
+function shouldReportProgress(percent: number, lastProgress: number) {
+    return (lastProgress === 0 && percent >= 5) || percent - lastProgress >= 15 || percent === 100
+}
+
 function buildCompactStatus(label: string, percent?: number) {
     if (percent === undefined) {
         return `${label}...`
@@ -294,11 +298,7 @@ export async function ytCommand(client: WASocket, botInfo: Bot, message: Message
     let lastProgress = 0
     const videoBuffer = await downloadUtil.downloadYouTubeVideo(youtubeUrl, async (percent) => {
         // Atualiza: primeiro update aos 5%, depois a cada 15%, e sempre em 100%
-        const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                             (percent - lastProgress >= 15) || 
-                             (percent === 100)
-        
-        if (shouldUpdate) {
+        if (shouldReportProgress(percent, lastProgress)) {
             lastProgress = percent
             await safeEdit(buildCompactStatus('📥 Baixando vídeo', percent))
         }
@@ -336,11 +336,7 @@ export async function fbCommand(client: WASocket, botInfo: Bot, message: Message
     // Download com progresso simulado
     let lastProgress = 0
     const videoBuffer = await downloadUtil.downloadFromUrl(fbInfo.sd, async (percent) => {
-        const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                             (percent - lastProgress >= 15) || 
-                             (percent === 100)
-        
-        if (shouldUpdate) {
+        if (shouldReportProgress(percent, lastProgress)) {
             lastProgress = percent
             await safeEdit(buildCompactStatus('📥 Baixando vídeo', percent))
         }
@@ -374,11 +370,7 @@ export async function igCommand(client: WASocket, botInfo: Bot, message: Message
         
         let lastProgress = 0
         const mediaBuffer = await downloadUtil.downloadFromUrl(media.url, async (percent) => {
-            const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                                 (percent - lastProgress >= 15) || 
-                                 (percent === 100)
-            
-            if (shouldUpdate) {
+            if (shouldReportProgress(percent, lastProgress)) {
                 lastProgress = percent
                 await safeEdit(buildIndexedCompactStatus('📥 Baixando mídia', i + 1, totalMedia, percent))
             }
@@ -424,11 +416,7 @@ export async function xCommand(client: WASocket, botInfo: Bot, message: Message,
         
         let lastProgress = 0
         const mediaBuffer = await downloadUtil.downloadFromUrl(media.url, async (percent) => {
-            const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                                 (percent - lastProgress >= 15) || 
-                                 (percent === 100)
-            
-            if (shouldUpdate) {
+            if (shouldReportProgress(percent, lastProgress)) {
                 lastProgress = percent
                 await safeEdit(buildIndexedCompactStatus('📥 Baixando mídia', i + 1, totalMedia, percent))
             }
@@ -487,11 +475,7 @@ export async function tkCommand(client: WASocket, botInfo: Bot, message: Message
         // Download único com progresso
         let lastProgress = 0
         const mediaBuffer = await downloadUtil.downloadFromUrl(tiktok.url, async (percent) => {
-            const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                                 (percent - lastProgress >= 15) || 
-                                 (percent === 100)
-            
-            if (shouldUpdate) {
+            if (shouldReportProgress(percent, lastProgress)) {
                 lastProgress = percent
                 await safeEdit(buildCompactStatus('📥 Baixando mídia', percent))
             }
@@ -513,11 +497,7 @@ export async function tkCommand(client: WASocket, botInfo: Bot, message: Message
             
             let lastProgress = 0
             const mediaBuffer = await downloadUtil.downloadFromUrl(url, async (percent) => {
-                const shouldUpdate = (percent >= 5 && lastProgress === 0) || 
-                                     (percent - lastProgress >= 15) || 
-                                     (percent === 100)
-                
-                if (shouldUpdate) {
+                if (shouldReportProgress(percent, lastProgress)) {
                     lastProgress = percent
                     await safeEdit(buildIndexedCompactStatus('📥 Baixando mídia', i + 1, totalMedia, percent))
                 }

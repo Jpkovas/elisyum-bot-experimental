@@ -1,4 +1,5 @@
-import { beforeEach, expect, mock, test } from "bun:test"
+import { beforeEach, expect, mock, spyOn, test } from "bun:test"
+import fs from "fs-extra"
 import AdmZip from "adm-zip"
 import crypto from "node:crypto"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
@@ -193,4 +194,29 @@ test("bot updater no longer removes dist before makeUpdate validates the archive
     expect(source).not.toContain("removeSync('./dist')")
     expect(source).not.toContain('removeSync("./dist")')
     expect(source).toContain('LBOT_AUTO_UPDATE')
+})
+
+test("failed update restores dist and each previously installed metadata file", async () => {
+    const appDir = mkdtempSync(path.join(tmpdir(), "elisyum-rollback-"))
+    const move = fs.move.bind(fs)
+    const fault = spyOn(fs, "move").mockImplementation(async (source, destination) => {
+        if (source.includes(".update-staging-") && source.endsWith("bun.lock")) throw new Error("copy failed")
+        return move(source, destination)
+    })
+    try {
+        mkdirSync(path.join(appDir, "dist"))
+        writeFileSync(path.join(appDir, "dist/app.js"), "before")
+        writeFileSync(path.join(appDir, "package.json"), "old package")
+        writeFileSync(path.join(appDir, "bun.lock"), "old lock")
+        const archive = makeZip({ "dist/app.js": "after", "package.json": "new package", LICENSE: "new", "bun.lock": "new lock" })
+        mockLatestRelease(archive, sha256(archive))
+        await expect(makeUpdate(appDir)).rejects.toThrow("copy failed")
+        expect(readFileSync(path.join(appDir, "dist/app.js"), "utf8")).toBe("before")
+        expect(readFileSync(path.join(appDir, "package.json"), "utf8")).toBe("old package")
+        expect(readFileSync(path.join(appDir, "bun.lock"), "utf8")).toBe("old lock")
+        expect(existsSync(path.join(appDir, "LICENSE"))).toBe(false)
+    } finally {
+        fault.mockRestore()
+        rmSync(appDir, { recursive: true, force: true })
+    }
 })

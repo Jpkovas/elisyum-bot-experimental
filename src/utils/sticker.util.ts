@@ -1,3 +1,4 @@
+import { removeFileIfExists, runFfmpegToFile } from './ffmpeg.util.js'
 import ffmpeg from 'fluent-ffmpeg'
 import fs from 'fs-extra'
 import crypto from 'node:crypto'
@@ -11,37 +12,6 @@ import botTexts from '../helpers/bot.texts.helper.js'
 const MAX_WEBP_INPUT_BYTES = 12 * 1024 * 1024
 const MAX_PNG_OUTPUT_BYTES = 20 * 1024 * 1024
 const WEBP_TO_PNG_TIMEOUT_MS = 8 * 1000
-
-function removeFileIfExists(filePath?: string) {
-    if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath)
-    }
-}
-
-function runFfmpegToFile(command: ReturnType<typeof ffmpeg>, outputPath: string, timeoutMessage: string) {
-    return new Promise<void>((resolve, reject) => {
-        let settled = false
-        const timeoutId = setTimeout(() => {
-            command.kill('SIGKILL')
-            finish(reject, new Error(timeoutMessage))
-        }, WEBP_TO_PNG_TIMEOUT_MS)
-
-        const finish = (callback: (value?: any) => void, value?: any) => {
-            if (settled) {
-                return
-            }
-
-            settled = true
-            clearTimeout(timeoutId)
-            callback(value)
-        }
-
-        command
-            .on('end', () => finish(resolve))
-            .on('error', (err: Error) => finish(reject, err))
-            .save(outputPath)
-    })
-}
 
 export async function createSticker(mediaBuffer : Buffer, {pack = 'Ξ ʟ ʏ s ɪ ᴜ ᴍ  ɮ ᴏ ᴛ™', author = 'Elisyum Stickers', fps = 9, type = 'resize'}: StickerOptions){
     try {
@@ -135,7 +105,7 @@ async function convertWebpToPng(mediaBuffer : Buffer){
         const command = ffmpeg(inputMediaPath)
             .outputOptions(['-frames:v 1'])
 
-        await runFfmpegToFile(command, outputMediaPath, 'FFmpeg WebP conversion timeout')
+        await runFfmpegToFile(command, outputMediaPath, 'FFmpeg WebP conversion timeout', WEBP_TO_PNG_TIMEOUT_MS)
 
         const outputStats = fs.statSync(outputMediaPath)
         if (outputStats.size > MAX_PNG_OUTPUT_BYTES) {

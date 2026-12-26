@@ -193,36 +193,39 @@ async function applyStagedUpdate(stagingPath: string, appPath: string) {
         throw new Error('Update archive does not contain dist/')
     }
 
-    const backupPath = path.join(appPath, `.update-backup-${Date.now()}`)
-    const currentDistPath = path.join(appPath, 'dist')
-    const backupDistPath = path.join(backupPath, 'dist')
-
-    await fs.ensureDir(backupPath)
+    const backupPath = await fs.mkdtemp(path.join(appPath, '.update-backup-'))
+    const changed: string[] = []
 
     try {
-        if (fs.existsSync(currentDistPath)) {
-            await fs.move(currentDistPath, backupDistPath)
-        }
+        for (const name of ['dist', 'package.json', 'LICENSE', 'bun.lock']) {
+            const staged = path.join(stagingPath, name)
+            if (!fs.existsSync(staged)) continue
 
-        await fs.move(stagedDistPath, currentDistPath, { overwrite: true })
-
-        for (const filename of ['package.json', 'LICENSE', 'bun.lock']) {
-            const stagedFilePath = path.join(stagingPath, filename)
-
-            if (fs.existsSync(stagedFilePath)) {
-                await fs.copy(stagedFilePath, path.join(appPath, filename), { overwrite: true })
+            const current = path.join(appPath, name)
+            const existing = fs.existsSync(current)
+            for (const entry of existing ? [staged, current] : [staged]) {
+                const stat = await fs.lstat(entry)
+                if (name === 'dist' ? !stat.isDirectory() : !stat.isFile()) {
+                    throw new Error('Unexpected update entry: ' + name)
+                }
             }
+            if (existing) await fs.move(current, path.join(backupPath, name))
+            changed.push(name)
+            await fs.move(staged, current)
         }
-
-        await fs.remove(backupPath)
     } catch (error) {
-        if (fs.existsSync(backupDistPath)) {
-            await fs.remove(currentDistPath)
-            await fs.move(backupDistPath, currentDistPath, { overwrite: true })
+        for (const name of changed.reverse()) {
+            const current = path.join(appPath, name)
+            const previous = path.join(backupPath, name)
+            await fs.remove(current)
+            if (fs.existsSync(previous)) await fs.move(previous, current)
         }
-
+        await fs.remove(backupPath)
         throw error
     }
+
+    // Se a limpeza falhar, não iniciar rollback a partir de um backup já incompleto.
+    await fs.remove(backupPath).catch(() => console.warn('Backup da atualização mantido para limpeza manual.'))
 }
 
 export async function checkUpdate(currentBotVersion : string){
@@ -275,8 +278,6 @@ export async function makeUpdate(targetPath: string = './'){
         assertSafeZipEntries(zip, stagingPath)
         zip.extractAllTo(stagingPath, true, true)
         await applyStagedUpdate(stagingPath, appPath)
-    } catch(err){
-        throw err
     } finally {
         await fs.remove(stagingPath)
     }

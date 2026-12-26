@@ -50,11 +50,9 @@ try {
   // Começa uma transação
   db.run('BEGIN TRANSACTION');
 
-  db.run('DROP TABLE IF EXISTS saved_audios_migration_backup');
   db.run('CREATE TABLE saved_audios_migration_backup AS SELECT * FROM saved_audios');
   console.log('[MIGRAÇÃO] 🧾 Backup completo salvo em saved_audios_migration_backup');
 
-  db.run('DROP TABLE IF EXISTS saved_audios_migration_conflicts');
   db.run(`
     CREATE TABLE saved_audios_migration_conflicts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -151,7 +149,6 @@ try {
 
   // 5. Recria índices
   db.run('CREATE INDEX IF NOT EXISTS idx_audios_owner ON saved_audios(owner_jid)');
-  db.run('CREATE INDEX IF NOT EXISTS idx_audios_name ON saved_audios(audio_name)');
   console.log('[MIGRAÇÃO] 🔍 Índices recriados');
 
   // Commit da transação

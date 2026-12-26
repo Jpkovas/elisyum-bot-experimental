@@ -1,3 +1,4 @@
+import { hashForLog } from './privacy.util.js'
 import moment from "moment-timezone"
 import chalk from 'chalk'
 import path from 'node:path'
@@ -106,9 +107,9 @@ export function showCommandConsole(isGroup : boolean, categoryName: string, comm
   if (!groupName) groupName = "DESCONHECIDO"
 
   if (isGroup){
-    console.log('\x1b[1;31m~\x1b[1;37m>', colorText(`[${categoryName}]`, hexColor), formattedMessageTimestamp, colorText(command), 'de', colorText(pushName), 'em', colorText(groupName), `(${colorText(`${responseTimeSeconds}s`)})`)
+    console.log('\x1b[1;31m~\x1b[1;37m>', colorText(`[${categoryName}]`, hexColor), formattedMessageTimestamp, colorText(command), 'de', colorText(hashForLog(pushName) || '-'), 'em', colorText(hashForLog(groupName) || '-'), `(${colorText(`${responseTimeSeconds}s`)})`)
   } else {
-    console.log('\x1b[1;31m~\x1b[1;37m>', colorText(`[${categoryName}]`, hexColor), formattedMessageTimestamp, colorText(command), 'de', colorText(pushName), `(${colorText(`${responseTimeSeconds}s`)})`)
+    console.log('\x1b[1;31m~\x1b[1;37m>', colorText(`[${categoryName}]`, hexColor), formattedMessageTimestamp, colorText(command), 'de', colorText(hashForLog(pushName) || '-'), `(${colorText(`${responseTimeSeconds}s`)})`)
   }
 }
 

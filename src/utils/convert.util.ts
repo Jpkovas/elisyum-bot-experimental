@@ -1,3 +1,4 @@
+import { removeFileIfExists, runFfmpegToFile } from './ffmpeg.util.js'
 import ffmpeg from 'fluent-ffmpeg'
 import fs from 'fs-extra'
 import axios from 'axios'
@@ -9,37 +10,6 @@ const DEFAULT_FFMPEG_TIMEOUT_MS = 2 * 60 * 1000
 function getFfmpegTimeoutMs() {
     const parsedValue = Number(process.env.FFMPEG_TIMEOUT_MS || DEFAULT_FFMPEG_TIMEOUT_MS)
     return Number.isFinite(parsedValue) && parsedValue > 0 ? Math.floor(parsedValue) : DEFAULT_FFMPEG_TIMEOUT_MS
-}
-
-function removeFileIfExists(filePath?: string) {
-    if (filePath && fs.existsSync(filePath)) {
-        fs.unlinkSync(filePath)
-    }
-}
-
-function runFfmpegToFile(command: ReturnType<typeof ffmpeg>, outputPath: string, timeoutMessage: string) {
-    return new Promise<void>((resolve, reject) => {
-        let settled = false
-        const timeoutId = setTimeout(() => {
-            command.kill('SIGKILL')
-            finish(reject, new Error(timeoutMessage))
-        }, getFfmpegTimeoutMs())
-
-        const finish = (callback: (value?: any) => void, value?: any) => {
-            if (settled) {
-                return
-            }
-
-            settled = true
-            clearTimeout(timeoutId)
-            callback(value)
-        }
-
-        command
-            .on('end', () => finish(resolve))
-            .on('error', (err: Error) => finish(reject, err))
-            .save(outputPath)
-    })
 }
 
 export async function convertMp4ToMp3 (sourceType: 'buffer' | 'url',  video: Buffer | string, onProgress?: (percent: number) => void){
@@ -170,7 +140,7 @@ export async function convertVideoToWhatsApp(sourceType: 'buffer' | 'url',  vide
                 '-f mp4'
             ])
 
-        await runFfmpegToFile(command, outputVideoPath, 'FFmpeg conversion timeout')
+        await runFfmpegToFile(command, outputVideoPath, 'FFmpeg conversion timeout', getFfmpegTimeoutMs())
 
         const videoBuffer = fs.readFileSync(outputVideoPath)
 
@@ -213,7 +183,7 @@ export async function convertVideoToThumbnail(sourceType : "file"|"buffer"|"url"
             fs.writeFileSync(inputPath, bufferUrl)
         }
 
-        await new Promise <void> (async (resolve, reject)=>{
+        await new Promise <void> ((resolve, reject)=>{
             ffmpeg(inputPath)
             .addOption("-y")
             .inputOptions(["-ss 00:00:00"])
@@ -271,7 +241,7 @@ export async function extractAudioFromVideo(sourceType : "file"|"buffer"|"url", 
         throw new Error('Unsupported media type.')
     }
 
-    await new Promise <void> (async (resolve, reject)=>{
+    await new Promise <void> ((resolve, reject)=>{
         ffmpeg(inputVideoPath)
         .noVideo()
         .audioCodec('libmp3lame')
@@ -359,7 +329,7 @@ export async function compressVideoToLimit(videoBuffer: Buffer, maxSizeBytes: nu
                 })
             }
 
-            await runFfmpegToFile(command, outputVideoPath, 'FFmpeg compression timeout')
+            await runFfmpegToFile(command, outputVideoPath, 'FFmpeg compression timeout', getFfmpegTimeoutMs())
             
             // Verifica tamanho do arquivo gerado
             const stats = fs.statSync(outputVideoPath)

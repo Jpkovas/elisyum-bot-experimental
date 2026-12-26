@@ -156,6 +156,9 @@ O script de migração:
 6. Atualiza índices do banco
 
 ### Como Executar
+
+Pare o bot e faça um backup de toda a pasta `storage/` antes da migração. Se o banco ainda usa `user_jid`, a inicialização interrompe o processo e pede a execução do script abaixo. O script preserva o dono do áudio mais recente em cada conflito e recusa sobrescrever backups existentes.
+
 ```bash
 bun run scripts/migrate-audios-to-global.ts
 ```

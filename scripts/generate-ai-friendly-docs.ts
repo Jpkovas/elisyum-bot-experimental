@@ -1,8 +1,3 @@
-import infoCommands from '../src/commands/info.list.commands.js'
-import utilityCommands from '../src/commands/utility.list.commands.js'
-import groupCommands from '../src/commands/group.list.commands.js'
-import adminCommands from '../src/commands/admin.list.commands.js'
-import { Commands } from '../src/interfaces/command.interface.js'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -235,12 +230,6 @@ Este documento foi criado para ajudar você a encontrar o comando certo para o q
 
 `
 
-    // Documentação para admins de grupo (comandos de usuário + comandos de grupo)
-    let groupAdminContent = userContent
-    
-    // Documentação para dono do bot (tudo + comandos de administração do bot)
-    let botOwnerContent = userContent
-
     // Adicionar comandos de usuário
     const userCommandNames = ['d', 'play', 'mp3', 'img', 's', 'simg', 'save', 'audio', 'audios', 'delete', 'rename', 'revelar', 'menu', 'ask', 'info', 'meusdados']
     
@@ -261,7 +250,7 @@ ${doc.content}
     }
     
     // Admins de grupo têm acesso aos comandos de usuário + comandos de grupo
-    groupAdminContent = userContent
+    let groupAdminContent = userContent
     
     // Adicionar seção de comandos de grupo
     groupAdminContent += `
@@ -342,7 +331,7 @@ Para desbloquear: *!dcmd* comando1,comando2
 `
 
     // Dono do bot tem tudo: comandos de usuário + grupo + administração do bot
-    botOwnerContent = groupAdminContent + `
+    const botOwnerContent = groupAdminContent + `
 
 👑 COMANDOS EXCLUSIVOS DO DONO DO BOT
 Os comandos abaixo só podem ser usados pelo dono do bot.

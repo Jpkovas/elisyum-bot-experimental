@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 
 test("storage preflight output avoids raw local paths and audio names", async () => {
-    const output = await Bun.$`bun scripts/storage-preflight.ts`.text()
+    const script = new URL("../scripts/storage-preflight.ts", import.meta.url)
+    const output = await Bun.$`bun ${Bun.fileURLToPath(script)}`.text()
     const report = JSON.parse(output)
     const serialized = JSON.stringify(report)
 

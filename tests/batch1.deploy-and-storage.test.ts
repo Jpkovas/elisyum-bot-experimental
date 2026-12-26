@@ -78,7 +78,10 @@ test("saved audio deletion is constrained to storage/audios", async () => {
                 seconds: 1,
                 ptt: true,
             });
-            audiosDb.delete("safe", "owner@s.whatsapp.net");
+            audiosDb.save({ ownerJid: 'other@s.whatsapp.net', audioName: 'alias', filePath: audioPath, mimeType: 'audio/ogg' });
+        audiosDb.delete("alias", "other@s.whatsapp.net");
+        if (!existsSync(audioPath) || !audiosDb.get("safe")) throw new Error("shared audio lost");
+        audiosDb.delete("safe", "owner@s.whatsapp.net");
             if (existsSync(audioPath)) throw new Error("safe audio file was not deleted");
             if (audiosDb.get("safe")) throw new Error("safe audio DB row was not removed");
         } finally {
@@ -95,9 +98,5 @@ test("saved audio deletion is constrained to storage/audios", async () => {
     const stderr = await new Response(proc.stderr).text()
     const code = await proc.exited
 
-    if (code !== 0) {
-        throw new Error(stderr)
-    }
-
-    expect(code).toBe(0)
+    expect(code, stderr).toBe(0)
 })
