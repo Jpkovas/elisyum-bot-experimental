@@ -126,42 +126,31 @@ fi
 
 # Verificar/Instalar yt-dlp
 echo "📹 Verificando yt-dlp..."
-YTDLP_INSTALLED=false
 
 if command_exists yt-dlp; then
-    YTDLP_GLOBAL_VERSION=$(yt-dlp --version)
-    echo -e "${GREEN}✓${NC} yt-dlp instalado globalmente: $YTDLP_GLOBAL_VERSION"
-    YTDLP_INSTALLED=true
+    echo -e "${GREEN}✓${NC} yt-dlp encontrado no PATH"
 fi
 
 # Sempre garantir que existe o binário local também
-if [ -f "${LOCAL_YTDLP}" ]; then
+if [ -f "${LOCAL_YTDLP}" ] && verify_ytdlp_hash "${LOCAL_YTDLP}"; then
     if [ "${OS}" != "Windows_NT" ] && [ ! -x "${LOCAL_YTDLP}" ]; then
         echo "🔧 Corrigindo permissões do yt-dlp local..."
         chmod +x "${LOCAL_YTDLP}"
     fi
 
-    if "${LOCAL_YTDLP}" --version >/dev/null 2>&1 && verify_ytdlp_hash "${LOCAL_YTDLP}"; then
+    if "${LOCAL_YTDLP}" --version >/dev/null 2>&1; then
         YTDLP_LOCAL_VERSION=$("${LOCAL_YTDLP}" --version)
         echo -e "${GREEN}✓${NC} yt-dlp local encontrado e verificado: $YTDLP_LOCAL_VERSION"
-        YTDLP_INSTALLED=true
     else
         echo -e "${YELLOW}⚠${NC}  yt-dlp local inválido ou checksum divergente. Reinstalando..."
         download_ytdlp_local
         YTDLP_LOCAL_VERSION=$("${LOCAL_YTDLP}" --version)
         echo -e "${GREEN}✓${NC} yt-dlp local reinstalado e verificado: $YTDLP_LOCAL_VERSION"
-        YTDLP_INSTALLED=true
     fi
 else
     echo "📥 Baixando yt-dlp local..."
     download_ytdlp_local
     echo -e "${GREEN}✓${NC} yt-dlp local instalado e verificado!"
-    YTDLP_INSTALLED=true
-fi
-
-if [ "$YTDLP_INSTALLED" = false ]; then
-    echo -e "${RED}✗${NC} Falha ao instalar yt-dlp!"
-    exit 1
 fi
 
 echo ""

@@ -102,7 +102,9 @@ Faça o download do **.zip** da última versão lançada [AQUI](https://github.c
 
 <br>
 
-Após instalar o **Bun**, você só precisa iniciar o bot com o comando abaixo:
+Na pasta extraída, instale as dependências com `bun install --frozen-lockfile`. Se os seus áudios ainda usam o formato por usuário, siga o [guia de migração](docs/guides/GLOBAL_AUDIOS.md) antes de iniciar. Para usar downloads que dependem do yt-dlp, execute `bun scripts/setup/install-ytdlp.js`.
+
+Inicie o bot com o comando abaixo.
 ```bash
 bun start
 ```
@@ -116,7 +118,7 @@ bun run session:clear
 
 <br>
 
-É normal demorar na primeira vez será feito o download de todas as dependências, se tudo der certo será perguntado se você quer se conectar com **QR Code** ou **Código de Pareamento**, faça a sua escolha e se conecte com o aplicativo do WhatsApp. 
+Na primeira conexão, escolha **QR Code** ou **Código de Pareamento** e conecte-se pelo WhatsApp.
 
 <br>
 
@@ -134,7 +136,7 @@ cd ~/LBOT && bun start
 ```
 <br>
 
-É normal demorar na primeira vez será feito o download de todas as dependências, se tudo der certo será perguntado se você quer se conectar com **QR Code** ou **Código de Pareamento**, faça a sua escolha e se conecte com o aplicativo do WhatsApp. 
+Na primeira conexão, escolha **QR Code** ou **Código de Pareamento** e conecte-se pelo WhatsApp.
 
 <br>
 <br>

@@ -2,8 +2,6 @@ import { GoogleGenerativeAI } from '@google/generative-ai'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { aiConfig } from '../config/ai.config.js'
-import { showConsoleLibraryError } from './general.util.js'
-import botTexts from '../helpers/bot.texts.helper.js'
 import { getCachedAnswer, setCachedAnswer } from '../helpers/ask.cache.helper.js'
 
 // Cache para os documentos (carregar apenas uma vez)
@@ -58,7 +56,7 @@ export async function askGemini(question: string, isBotOwner: boolean, isGroupAd
             return cachedAnswer
         }
     } catch (error) {
-        console.error('[ASK-CACHE] Erro ao buscar cache:', error)
+        console.warn('[ASK-CACHE] Erro ao buscar cache')
         // Continua para tentar com Gemini API
     }
     
@@ -84,11 +82,6 @@ export async function askGemini(question: string, isBotOwner: boolean, isGroupAd
         const userType = isBotOwner ? 'dono do bot' : (isGroupAdmin ? 'admin de grupo' : 'usuário')
         console.log(`📚 [ASK] Carregado ${docs.length} caracteres de documentação (tipo: ${userType})`)
         
-        // Debug: mostrar trecho da documentação
-        const downloadSection = docs.substring(docs.indexOf('### DOWNLOAD') >= 0 ? docs.indexOf('### DOWNLOAD') : 0, 
-                                              docs.indexOf('### DOWNLOAD') >= 0 ? docs.indexOf('### DOWNLOAD') + 500 : 500)
-        console.log('📄 [ASK] Trecho da documentação:\n' + downloadSection)
-        
         // Criar prompt com contexto
         const prompt = `${docs}
 
@@ -110,13 +103,12 @@ Ajude o usuário encontrando o comando certo para o que ele precisa.`
         try {
             setCachedAnswer(question, answer, isBotOwner, isGroupAdmin)
         } catch (error) {
-            console.error('[ASK-CACHE] Erro ao salvar cache:', error)
+            console.warn('[ASK-CACHE] Erro ao salvar cache')
             // Não falha se erro no cache
         }
         
         return answer
     } catch (error: any) {
-        console.error('❌ [ASK] Erro ao consultar Gemini:', error)
         
         if (error?.message?.includes('API_KEY') || error?.message?.includes('API key')) {
             console.warn('[ASK] ⚠️ Erro na API Key. Usando fallback.')
@@ -160,21 +152,6 @@ export function clearDocsCache() {
     botOwnerDocsCache = null
 }
 
-// Funções antigas mantidas para compatibilidade
-export async function questionAI(text: string){
-    try {
-        //
-    } catch(err){
-        showConsoleLibraryError(err, 'questionAI')
-        throw new Error(botTexts.library_error)
-    }
-}
-
-export async function imageAI(text: string){
-    try {
-        //
-    } catch(err){
-        showConsoleLibraryError(err, 'imageAI')
-        throw new Error(botTexts.library_error)
-    }
-}
+// Exportações anteriores continuam resolvendo sem enviar dados a um serviço externo.
+export async function questionAI(_text: string) {}
+export async function imageAI(_text: string) {}

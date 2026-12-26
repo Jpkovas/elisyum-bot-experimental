@@ -1,3 +1,4 @@
+import { getPositiveIntegerEnv } from './env.util.js'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Readable } from 'node:stream'
@@ -99,13 +100,6 @@ function parseDurationToSeconds(rawDuration: unknown) {
     }
 
     return parts.reduce((seconds, part) => seconds * 60 + part, 0)
-}
-
-function getPositiveIntegerEnv(name: string, fallback: number) {
-    const rawValue = process.env[name]
-    const parsedValue = rawValue ? Number(rawValue) : fallback
-
-    return Number.isFinite(parsedValue) && parsedValue > 0 ? Math.floor(parsedValue) : fallback
 }
 
 function getDownloadMaxBytes(options?: DownloadFromUrlOptions) {

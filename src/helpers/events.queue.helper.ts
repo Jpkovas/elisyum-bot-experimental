@@ -1,3 +1,4 @@
+import { getPositiveIntegerEnv } from '../utils/env.util.js'
 import { WASocket, BaileysEvent, BaileysEventMap, GroupParticipant } from '@whiskeysockets/baileys'
 import NodeCache from 'node-cache'
 
@@ -9,13 +10,6 @@ type QueuedEvent = {
 
 const DEFAULT_EVENT_QUEUE_MAX_SIZE = 500
 const DEFAULT_EVENT_QUEUE_TTL_MS = 5 * 60 * 1000
-
-function getPositiveIntegerEnv(name: string, fallback: number) {
-    const rawValue = process.env[name]
-    const parsedValue = rawValue ? Number(rawValue) : fallback
-
-    return Number.isFinite(parsedValue) && parsedValue > 0 ? Math.floor(parsedValue) : fallback
-}
 
 function getEventQueueMaxSize() {
     return getPositiveIntegerEnv('EVENT_QUEUE_MAX_SIZE', DEFAULT_EVENT_QUEUE_MAX_SIZE)

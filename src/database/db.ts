@@ -94,68 +94,17 @@ db.run(`
   )
 `);
 
-// MIGRAÇÃO: Adicionar coluna owner_jid se não existir (para bancos antigos)
-try {
-  const columns = db.prepare("PRAGMA table_info(saved_audios)").all() as Array<{ name: string }>;
-  const hasOwnerJid = columns.some(col => col.name === 'owner_jid');
-  
-  if (!hasOwnerJid) {
-    console.log('[DB] 🔧 Migrando tabela saved_audios: adicionando coluna owner_jid...');
-    db.run('ALTER TABLE saved_audios ADD COLUMN owner_jid TEXT NOT NULL DEFAULT ""');
-    console.log('[DB] ✅ Migração concluída');
-  }
-} catch (err) {
-  console.log('[DB] ⚠️ Erro na migração:', err);
+// O migrador preserva os donos, faz backup e registra conflitos. Não deduplicar no startup.
+const audioColumns = db.prepare('PRAGMA table_info(saved_audios)').all() as Array<{ name: string }>;
+if (audioColumns.some(column => column.name === 'user_jid')) {
+  throw new Error('Áudios antigos: faça backup e execute bun scripts/migrate-audios-to-global.ts antes de iniciar.');
 }
-
-// MIGRAÇÃO: Garantir que audio_name tem constraint UNIQUE
-try {
-  // Verifica se a constraint UNIQUE existe
-  const indexes = db.prepare("PRAGMA index_list(saved_audios)").all() as Array<{ name: string; unique: number }>;
-  const hasUniqueConstraint = indexes.some(idx => idx.unique === 1 && idx.name.includes('audio_name'));
-  
-  if (!hasUniqueConstraint) {
-    console.log('[DB] 🔧 Migrando tabela saved_audios: adicionando constraint UNIQUE em audio_name...');
-    
-    // SQLite não permite adicionar constraints, então precisamos recriar a tabela
-    db.run('BEGIN TRANSACTION');
-    
-    // Criar tabela temporária com a estrutura correta
-    db.run(`
-      CREATE TABLE saved_audios_new (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        owner_jid TEXT NOT NULL,
-        audio_name TEXT NOT NULL UNIQUE,
-        file_path TEXT NOT NULL,
-        mime_type TEXT NOT NULL,
-        seconds INTEGER,
-        ptt BOOLEAN DEFAULT 0,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )
-    `);
-    
-    // Copiar dados da tabela antiga (removendo duplicatas, mantendo o mais recente)
-    db.run(`
-      INSERT INTO saved_audios_new 
-      SELECT id, owner_jid, audio_name, file_path, mime_type, seconds, ptt, created_at
-      FROM saved_audios
-      WHERE id IN (
-        SELECT MAX(id) 
-        FROM saved_audios 
-        GROUP BY audio_name
-      )
-    `);
-    
-    // Remover tabela antiga e renomear a nova
-    db.run('DROP TABLE saved_audios');
-    db.run('ALTER TABLE saved_audios_new RENAME TO saved_audios');
-    
-    db.run('COMMIT');
-    console.log('[DB] ✅ Migração da constraint UNIQUE concluída');
-  }
-} catch (err) {
-  db.run('ROLLBACK');
-  console.log('[DB] ⚠️ Erro na migração da constraint UNIQUE:', err);
+if (!audioColumns.some(column => column.name === 'owner_jid')) {
+  throw new Error('Estrutura desconhecida de saved_audios. Confira o banco antes de iniciar.');
+}
+if (!hasUniqueIndex('saved_audios', ['audio_name'])) {
+  // Em caso de nomes duplicados o SQLite recusa o índice sem apagar registros.
+  db.run('CREATE UNIQUE INDEX idx_audios_unique_name ON saved_audios(audio_name)');
 }
 
 // ============================================
@@ -176,10 +125,10 @@ db.run(`
 `);
 
 function hasUniqueIndex(tableName: string, expectedColumns: string[]) {
-  const indexes = db.prepare(`PRAGMA index_list(${tableName})`).all() as Array<{ name: string; unique: number }>;
+  const indexes = db.prepare(`PRAGMA index_list(${tableName})`).all() as Array<{ name: string; unique: number; partial: number }>;
 
   return indexes.some((indexInfo) => {
-    if (!indexInfo.unique) {
+    if (!indexInfo.unique || indexInfo.partial) {
       return false;
     }
 
@@ -232,7 +181,6 @@ db.run('CREATE INDEX IF NOT EXISTS idx_logs_timestamp ON command_logs(timestamp)
 db.run('CREATE INDEX IF NOT EXISTS idx_logs_user ON command_logs(user_jid)');
 db.run('CREATE INDEX IF NOT EXISTS idx_logs_command ON command_logs(command)');
 db.run('CREATE INDEX IF NOT EXISTS idx_audios_owner ON saved_audios(owner_jid)');
-db.run('CREATE INDEX IF NOT EXISTS idx_audios_name ON saved_audios(audio_name)');
 db.run('CREATE INDEX IF NOT EXISTS idx_ask_hash ON ask_cache(question_hash)');
 db.run('CREATE INDEX IF NOT EXISTS idx_ask_last_used ON ask_cache(last_used_at)');
 db.run('CREATE INDEX IF NOT EXISTS idx_ask_user_type ON ask_cache(user_type)');
@@ -426,38 +374,18 @@ export const audiosDb = {
     seconds?: number;
     ptt?: boolean;
   }) => {
-    try {
-      const safeFilePath = resolveSavedAudioFilePath(data.filePath);
-      const stmt = db.prepare(`
-        INSERT INTO saved_audios 
-        (owner_jid, audio_name, file_path, mime_type, seconds, ptt)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(audio_name) DO UPDATE SET 
-          file_path = excluded.file_path,
-          mime_type = excluded.mime_type,
-          seconds = excluded.seconds,
-          ptt = excluded.ptt,
-          owner_jid = excluded.owner_jid,
-          created_at = CURRENT_TIMESTAMP
-      `);
-      
-      stmt.run(
-        data.ownerJid,
-        data.audioName.toLowerCase(),
-        safeFilePath,
-        data.mimeType,
-        data.seconds || null,
-        data.ptt ? 1 : 0
-      );
-      
-      console.log(`[DB] Áudio salvo globalmente: "${data.audioName}" por ${data.ownerJid}`);
-    } catch (error: any) {
-      console.error('[DB] Erro ao salvar áudio:', error);
-      if (error.message?.includes('ON CONFLICT') || error.message?.includes('UNIQUE constraint')) {
-        throw new Error('Erro no banco de dados: constraint UNIQUE ausente. Execute a migração do banco.');
-      }
-      throw error;
-    }
+    const safeFilePath = resolveSavedAudioFilePath(data.filePath);
+    db.prepare(`
+      INSERT INTO saved_audios (owner_jid, audio_name, file_path, mime_type, seconds, ptt)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      data.ownerJid,
+      data.audioName.toLowerCase(),
+      safeFilePath,
+      data.mimeType,
+      data.seconds ?? null,
+      data.ptt ? 1 : 0
+    );
   },
 
   // Buscar áudio por nome (global)
@@ -510,27 +438,22 @@ export const audiosDb = {
   // Deletar áudio (global - verifica dono)
   delete: (audioName: string, requesterId?: string) => {
     const audio = audiosDb.get(audioName);
-    if (audio) {
-      // Se requesterId for fornecido, verifica se é o dono
-      if (requesterId && audio.owner_jid !== requesterId) {
-        throw new Error('Apenas o dono pode deletar este áudio');
-      }
-      
-      const safeFilePath = resolveSavedAudioFilePath(audio.file_path);
+    if (!audio) return;
+    if (requesterId && audio.owner_jid !== requesterId) {
+      throw new Error('Apenas o dono pode deletar este áudio');
+    }
+    const safeFilePath = resolveSavedAudioFilePath(audio.file_path);
+    db.prepare('DELETE FROM saved_audios WHERE id = ?').run(audio.id);
 
-      // Remove arquivo físico
+    // Versões antigas usavam o conteúdo como nome de arquivo. Vários nomes podem apontar para ele.
+    const shared = db.prepare('SELECT 1 FROM saved_audios WHERE file_path = ? LIMIT 1').get(audio.file_path);
+    if (!shared) {
       try {
-        if (fs.existsSync(safeFilePath)) {
-          fs.unlinkSync(safeFilePath);
-        }
-      } catch (err) {
-        console.error(`[DB] Erro ao deletar arquivo: ${err}`);
+        fs.rmSync(safeFilePath, { force: true });
+      } catch {
+        console.warn('[DB] Arquivo de áudio não removido. Verifique o armazenamento.');
       }
     }
-    
-    const stmt = db.prepare('DELETE FROM saved_audios WHERE audio_name = ?');
-    stmt.run(audioName.toLowerCase());
-    console.log(`[DB] Áudio deletado globalmente: "${audioName}"`);
   },
 
   // Renomear áudio (global - verifica dono)
@@ -546,7 +469,6 @@ export const audiosDb = {
       WHERE audio_name = ?
     `);
     stmt.run(newName.toLowerCase(), oldName.toLowerCase());
-    console.log(`[DB] Áudio renomeado globalmente: "${oldName}" -> "${newName}"`);
   }
 };
 

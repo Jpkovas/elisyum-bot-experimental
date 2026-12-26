@@ -14,3 +14,10 @@ export function getEnvList(name: string){
         .map(value => value.trim())
         .filter(Boolean) || []
 }
+
+export function getPositiveIntegerEnv(name: string, fallback: number) {
+    const rawValue = process.env[name]
+    const parsedValue = rawValue ? Number(rawValue) : fallback
+
+    return Number.isFinite(parsedValue) && parsedValue >= 1 ? Math.floor(parsedValue) : fallback
+}

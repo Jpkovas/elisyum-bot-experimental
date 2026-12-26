@@ -106,8 +106,8 @@ function createMentionNameResolver(client: WASocket, group: Group | undefined, u
                 if (participantName?.trim()) {
                     return participantName.trim()
                 }
-            } catch (err) {
-                console.log(`[STICKER-MENCAO] Não foi possível buscar metadados do grupo:`, err)
+            } catch {
+                    console.warn('[STICKER] Metadados de menção indisponíveis.')
             }
         }
 
@@ -176,100 +176,38 @@ export async function sCommand(client: WASocket, botInfo: Bot, message: Message,
             const quotedSender = message.quotedMessage!.sender;
             const userController = new UserController();
 
-            console.log(`\n[STICKER-NOME] ========== BUSCANDO NOME ==========`)
-            console.log(`[STICKER-NOME] Sender ID: ${quotedSender}`)
-            console.log(`[STICKER-NOME] É grupo?: ${!!group}`)
-            console.log(`[STICKER-NOME] Group ID: ${group?.id || 'N/A'}`)
-
-            // ESTRATÉGIA: Para GRUPOS, buscar SEMPRE nos metadados primeiro (fonte mais confiável)
             if (group) {
-                console.log(`[STICKER-NOME] 📋 Buscando nos METADADOS DO GRUPO (fonte principal)...`)
                 try {
-                    const groupMetadata = await client.groupMetadata(group.id);
-                    console.log(`[STICKER-NOME] Total de participantes: ${groupMetadata.participants.length}`)
-                    
-                    const participant = groupMetadata.participants.find(p => p.id === quotedSender);
-                    console.log(`[STICKER-NOME] Participante encontrado?: ${!!participant}`)
-                    
-                    if (participant) {
-                        // Log de toda a estrutura do participante para debug
-                        console.log(`[STICKER-NOME] Estrutura do participante:`, JSON.stringify(participant, null, 2))
-                        
-                        // Tenta várias propriedades possíveis
-                        const participantNotify = (participant as any).notify;
-                        const participantName = (participant as any).name;
-                        const participantVerifiedName = (participant as any).verifiedName;
-                        
-                        console.log(`[STICKER-NOME] - notify: "${participantNotify || 'vazio'}"`)
-                        console.log(`[STICKER-NOME] - name: "${participantName || 'vazio'}"`)
-                        console.log(`[STICKER-NOME] - verifiedName: "${participantVerifiedName || 'vazio'}"`)
-                        
-                        const metadataName = participantNotify || participantName || participantVerifiedName;
-                        if (metadataName && metadataName.trim().length > 0) {
-                            authorName = metadataName.trim();
-                            console.log(`[STICKER-NOME] ✅ Nome encontrado nos METADADOS: "${authorName}"`)
-                            
-                            // Salva no banco para próxima vez
-                            await userController.setName(quotedSender, authorName);
-                            console.log(`[STICKER-NOME] 💾 Nome salvo no banco`)
-                        } else {
-                            console.log(`[STICKER-NOME] ⚠️ Participante existe mas sem nome nos metadados`)
-                        }
-                    } else {
-                        console.log(`[STICKER-NOME] ⚠️ Participante NÃO encontrado nos metadados`)
-                        console.log(`[STICKER-NOME] Listando alguns IDs dos participantes:`)
-                        groupMetadata.participants.slice(0, 3).forEach((p, i) => {
-                            console.log(`[STICKER-NOME]   ${i + 1}. ${p.id}`)
-                        })
+                    const metadata = await client.groupMetadata(group.id)
+                    const participant = metadata.participants.find(p => p.id === quotedSender)
+                    const name = participant && getGroupParticipantName(participant)?.trim()
+                    if (name) {
+                        authorName = name
+                        await userController.setName(quotedSender, authorName)
                     }
-                } catch (groupErr) {
-                    console.log(`[STICKER-NOME] ❌ ERRO ao buscar metadados:`, groupErr);
+                } catch {
+                    console.warn('[STICKER] Metadados do grupo indisponíveis.')
                 }
             }
 
-            // Se ainda não encontrou, tenta outras fontes
             if (authorName === 'Membro do grupo') {
-                console.log(`[STICKER-NOME] ⏩ Tentando fontes alternativas...`)
-                
-                // 1. notifyName do contextInfo
-                const pushName = message.quotedMessage?.pushname;
-                console.log(`[STICKER-NOME] 1️⃣ contextInfo.notifyName: "${pushName || 'vazio'}"`)
-                if (pushName?.trim()) {
-                    authorName = pushName.trim();
-                    console.log(`[STICKER-NOME] ✅ Encontrado no contextInfo`)
-                }
-                
-                // 2. Banco de dados
-                if (authorName === 'Membro do grupo') {
-                    const user = await userController.getUser(quotedSender);
-                    console.log(`[STICKER-NOME] 2️⃣ Banco de dados: "${user?.name || 'vazio'}"`)
-                    if (user?.name?.trim()) {
-                        authorName = user.name.trim();
-                        console.log(`[STICKER-NOME] ✅ Encontrado no banco`)
-                    }
-                }
-                
-                // 3. Store de contatos (contacts.update)
-                if (authorName === 'Membro do grupo') {
-                    const contact = getContactFromStore(quotedSender);
-                    console.log(`[STICKER-NOME] 3️⃣ Store de contatos: notify="${contact?.notify || 'vazio'}", name="${contact?.name || 'vazio'}"`)
-                    const contactName = contact?.notify || contact?.name || contact?.verifiedName;
-                    if (contactName?.trim()) {
-                        authorName = contactName.trim();
-                        console.log(`[STICKER-NOME] ✅ Encontrado no store de contatos`)
-                        // Salva no banco para próxima vez
-                        await userController.setName(quotedSender, authorName);
+                const name = message.quotedMessage?.pushname?.trim()
+                    || (await userController.getUser(quotedSender))?.name?.trim()
+                if (name) {
+                    authorName = name
+                } else {
+                    const contact = getContactFromStore(quotedSender)
+                    const contactName = (contact?.notify || contact?.name || contact?.verifiedName)?.trim()
+                    if (contactName) {
+                        authorName = contactName
+                        await userController.setName(quotedSender, authorName)
                     }
                 }
             }
-
-            console.log(`[STICKER-NOME] 🎯 NOME FINAL USADO: "${authorName}"`)
-            console.log(`[STICKER-NOME] ========================================\n`)
-
-        } catch (err) {
-            console.log(`[STICKER] ❌ Erro geral ao buscar nome:`, err);
+        } catch {
+            console.warn('[STICKER] Não foi possível obter o nome do autor.')
         }
-        
+
         // Obter horário
         const now = new Date()
         const time = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`

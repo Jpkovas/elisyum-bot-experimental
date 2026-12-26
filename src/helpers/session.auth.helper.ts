@@ -13,8 +13,7 @@ const pendingPersistOperations = new Set<Promise<unknown>>();
 
 function trackPersistOperation<T>(operation: Promise<T>): Promise<T> {
     pendingPersistOperations.add(operation);
-    operation.finally(() => pendingPersistOperations.delete(operation));
-    return operation;
+    return operation.finally(() => pendingPersistOperations.delete(operation));
 }
 
 export async function useNeDBAuthState() : Promise<{ state: AuthenticationState, saveCreds: () => Promise<void>}> {
