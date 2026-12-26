@@ -569,7 +569,7 @@ export const askCacheDb = {
       hit_count: number;
       created_at: string;
       last_used_at: string;
-    } | undefined;
+    } | null;
     
     // Se encontrou, incrementa hit_count e atualiza last_used_at
     if (result) {
