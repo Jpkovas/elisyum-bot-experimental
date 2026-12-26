@@ -41,7 +41,7 @@ export function getUserType(isBotOwner: boolean, isGroupAdmin: boolean): string 
 }
 
 /**
- * Busca resposta no cache com consultas paralelas para variações
+ * Consulta apenas a chave normalizada: cada acerto também atualiza o contador no SQLite.
  */
 export async function getCachedAnswer(
   question: string, 
@@ -50,31 +50,8 @@ export async function getCachedAnswer(
 ): Promise<string | null> {
   const userType = getUserType(isBotOwner, isGroupAdmin)
   const questionHash = generateQuestionHash(question)
-  
-  // Consulta principal
-  const mainQuery = Promise.resolve(askCacheDb.get(questionHash, userType))
-  
-  // Consultas paralelas para variações (caso a pergunta tenha pequenas diferenças)
-  const variations = [
-    question + '?',
-    question.replace('?', ''),
-    'como ' + question,
-    question.replace('como ', '')
-  ]
-  
-  const variationQueries = variations
-    .filter(v => v !== question) // Remove duplicatas
-    .map(v => {
-      const hash = generateQuestionHash(v)
-      return Promise.resolve(askCacheDb.get(hash, userType))
-    })
-  
-  // Executa todas as queries em paralelo
-  const results = await Promise.all([mainQuery, ...variationQueries])
-  
-  // Retorna primeiro resultado encontrado
-  const cached = results.find(r => r !== undefined)
-  
+  const cached = askCacheDb.get(questionHash, userType)
+
   if (cached) {
     console.log(`[ASK-CACHE] ✅ Cache HIT hash=${questionHash.slice(0, 12)} len=${safeCount(question)} hits=${cached.hit_count}`)
     return cached.answer
